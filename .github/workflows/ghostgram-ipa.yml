@@ -58,10 +58,20 @@ jobs:
         run: |
           BUILD_NUMBER="$(( $(git rev-list --count HEAD) + $(cat build_number_offset) ))"
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["app"])')" >> "$GITHUB_ENV"
           echo "build number: $BUILD_NUMBER"
 
-      - name: Import fake codesigning certificates
-        run: python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+      - name: Prepare signing (fake certificate + profiles retargeted to our bundle id)
+        run: |
+          set -x
+          # The fake profiles are issued for ph.telegra.Telegraph; Make.py only accepts profiles
+          # whose application-identifier matches the configured team_id/bundle_id.
+          python3 build-system/GGRetargetProfiles.py \
+            --teamId C67CF9S4VU --bundleId org.ghostgram.app \
+            --source build-system/fake-codesigning \
+            --destination build-output/codesigning
+          # Best effort: puts the self-signed certificate into a temporary keychain for codesign.
+          python3 build-system/Make/ImportCertificates.py --path build-output/codesigning/certs || true
 
       - name: Build release IPA
         run: |
@@ -70,7 +80,7 @@ jobs:
           python3 -u build-system/Make/Make.py --overrideXcodeVersion \
             build \
             --configurationPath build-system/ghostgram-configuration.json \
-            --codesigningInformationPath build-system/fake-codesigning \
+            --codesigningInformationPath build-output/codesigning \
             --configuration=release_arm64 \
             --buildNumber="$BUILD_NUMBER" \
             --outputBuildArtifactsPath build-output/ipa 2>&1 | tee /tmp/gg-build.log
@@ -103,3 +113,31 @@ jobs:
           path: /tmp/gg-build.log
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Publish release (per commit, updated in place)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="ghostgram-ipa-${{ github.sha }}"
+          {
+            echo "Unsigned (fake-signed) Ghostgram IPA, Telegram iOS ${{ env.APP_VERSION }}."
+            echo
+            echo "Branch: \`${{ github.ref_name }}\`, commit \`${{ github.sha }}\`, build ${{ env.BUILD_NUMBER }}."
+            echo "Bundle id: org.ghostgram.app, signing: build-system/fake-codesigning (not installable as is)."
+            echo
+            echo '```'
+            grep -E '^ERROR:|error: ' /tmp/gg-build.log | head -20 || true
+            echo '```'
+          } > /tmp/release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md
+          else
+            gh release create "$TAG" --title "Ghostgram IPA (${GITHUB_SHA:0:7})" --notes-file /tmp/release-notes.md
+          fi
+          if [ -f out/Ghostgram.ipa ]; then
+            gh release upload "$TAG" out/Ghostgram.ipa --clobber
+          fi
+          if [ -f /tmp/gg-build.log ]; then
+            gh release upload "$TAG" /tmp/gg-build.log --clobber
+          fi

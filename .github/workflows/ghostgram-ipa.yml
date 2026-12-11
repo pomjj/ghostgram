@@ -88,6 +88,79 @@ jobs:
             --buildNumber="$BUILD_NUMBER" \
             --outputBuildArtifactsPath build-output/ipa 2>&1 | tee /tmp/gg-build.log
 
+      # ---------------------------------------------------------------------------------------
+      # Signed (installable over the air) build. Runs only when the repository has the signing
+      # material as secrets; without them the unsigned build above is all there is.
+      #
+      #   SIGNING_P12_BASE64          base64 of a distribution/development .p12 (empty password)
+      #   SIGNING_PROFILES_TAR_GZ_B64 base64 of a .tar.gz holding *.mobileprovision for
+      #                               org.ghostgram.app and its extensions
+      #
+      # The bundle id must match the profiles: set BUNDLE_ID (a variable) to the one you own,
+      # e.g. com.yourname.ghostgram.
+      # ---------------------------------------------------------------------------------------
+      - name: Check signing material
+        id: signing
+        run: |
+          if [ -n "${{ secrets.SIGNING_P12_BASE64 }}" ] && [ -n "${{ secrets.SIGNING_PROFILES_TAR_GZ_B64 }}" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets: skipping the signed build."
+          fi
+
+      - name: Import signing material
+        if: steps.signing.outputs.available == 'true'
+        env:
+          SIGNING_P12_BASE64: ${{ secrets.SIGNING_P12_BASE64 }}
+          SIGNING_PROFILES_TAR_GZ_B64: ${{ secrets.SIGNING_PROFILES_TAR_GZ_B64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p build-system/ghostgram-codesigning/certs build-system/ghostgram-codesigning/profiles
+          printf '%s' "$SIGNING_P12_BASE64" | base64 --decode > build-system/ghostgram-codesigning/certs/distribution.p12
+          printf '%s' "$SIGNING_PROFILES_TAR_GZ_B64" | base64 --decode > /tmp/profiles.tar.gz
+          tar -xzf /tmp/profiles.tar.gz -C build-system/ghostgram-codesigning/profiles
+          # Make.py imports the certificates itself; keep the password empty, as GenerateProfiles does.
+          ls -la build-system/ghostgram-codesigning/certs build-system/ghostgram-codesigning/profiles
+          BUNDLE_ID_VALUE="${{ vars.BUNDLE_ID || 'org.ghostgram.app' }}"
+          python3 - "$BUNDLE_ID_VALUE" <<'PYTHON'
+          import json, sys
+          path = 'build-system/ghostgram-configuration.json'
+          data = json.load(open(path))
+          data['bundle_id'] = sys.argv[1]
+          json.dump(data, open(path, 'w'), indent=2)
+          print('bundle id:', sys.argv[1])
+          PYTHON
+
+      - name: Build signed IPA
+        if: steps.signing.outputs.available == 'true'
+        run: |
+          set -o pipefail
+          python3 build-system/Make/ImportCertificates.py --path build-system/ghostgram-codesigning/certs
+          mkdir -p build-output/signed
+          python3 -u build-system/Make/Make.py --overrideXcodeVersion \
+            build \
+            --configurationPath build-system/ghostgram-configuration.json \
+            --codesigningInformationPath build-system/ghostgram-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath build-output/signed 2>&1 | tee /tmp/gg-build-signed.log
+          mv build-output/signed/Telegram.ipa build-output/signed/Ghostgram-signed.ipa
+
+      - name: Publish signed IPA
+        if: steps.signing.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="ghostgram-signed-${{ github.sha }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "Signed Ghostgram IPA for OTA install, build ${{ env.BUILD_NUMBER }}."
+          else
+            gh release create "$TAG" --title "Ghostgram signed IPA (${GITHUB_SHA:0:7})" \
+              --notes "Signed Ghostgram IPA for OTA install, build ${{ env.BUILD_NUMBER }}."
+          fi
+          gh release upload "$TAG" build-output/signed/Ghostgram-signed.ipa --clobber
+
       - name: Collect IPA
         if: always()
         run: |

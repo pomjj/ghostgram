@@ -89,8 +89,10 @@
     <span class="tag">Telegram iOS 13.5 · iOS 15+</span>
     <h2>1. Скачать .ipa</h2>
     <p>Файл отдаётся с этого сайта. Ничего не устанавливается сам — сначала просто скачается в «Файлы».</p>
-    <a class="btn" id="download" href="/api/ipa">Скачать Ghostgram.ipa</a>
+    <a class="btn" id="install" href="#">Установить на iPhone</a>
+    <a class="btn secondary" id="download" href="/api/ipa" style="margin-top:10px">Скачать .ipa вручную</a>
     <div class="meta" id="meta">Получаю размер…</div>
+    <div class="meta" id="install-state"></div>
   </div>
 
   <div class="card">
@@ -136,6 +138,25 @@
       }
     })
     .catch(() => { document.getElementById('meta').textContent = ''; });
+
+  // OTA install: itms-services needs a *signed* IPA; the endpoint answers 409 until a signed
+  // build is published. Check first so the button explains instead of failing in an empty dialog.
+  const installButton = document.getElementById('install');
+  const installState = document.getElementById('install-state');
+  installButton.addEventListener('click', async (event) => {
+    event.preventDefault();
+    try {
+      const response = await fetch('/api/manifest', { method: 'HEAD' });
+      if (!response.ok) {
+        installState.textContent = 'Прямая установка недоступна: сборка не подписана валидным сертификатом. '
+          + 'Скачайте .ipa и подпишите его в ESign/Feather (шаг 2).';
+        return;
+      }
+      location.href = 'itms-services://?action=download-manifest&url=' + encodeURIComponent(location.origin + '/api/manifest');
+    } catch (error) {
+      installState.textContent = 'Не удалось проверить подпись: ' + error;
+    }
+  });
 
   document.getElementById('copy').addEventListener('click', async (event) => {
     event.preventDefault();

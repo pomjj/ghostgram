@@ -1,0 +1,105 @@
+name: Ghostgram IPA
+
+# Builds an unsigned (fake-signed) release arm64 IPA of Ghostgram on a GitHub-hosted
+# Apple Silicon runner with Xcode 27, and uploads it as the run artifact plus a release asset.
+#
+# The build configuration below is the one from build-system/ghostgram-configuration.example.json
+# with the project's own api_id / api_hash. Signing uses build-system/fake-codesigning, so the
+# resulting IPA is not installable until it is re-signed with a real certificate and profile
+# (e.g. with Sideloadly / AltStore / ESign, which re-sign on install).
+
+on:
+  push:
+    branches:
+      - 'arena/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Toolchain and disk
+        run: |
+          set -x
+          df -h /
+          ls /Applications | grep -i '^Xcode' || true
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Write build configuration
+        run: |
+          cat > build-system/ghostgram-configuration.json <<'JSON'
+          {
+            "bundle_id": "org.ghostgram.app",
+            "api_id": "34555170",
+            "api_hash": "465da689e9936c5784d1ead20a6e1a12",
+            "team_id": "C67CF9S4VU",
+            "app_center_id": "0",
+            "is_internal_build": "false",
+            "is_appstore_build": "false",
+            "appstore_id": "0",
+            "app_specific_url_scheme": "tg",
+            "premium_iap_product_id": "",
+            "enable_siri": false,
+            "enable_icloud": false
+          }
+          JSON
+          cat build-system/ghostgram-configuration.json
+
+      - name: Build number
+        run: |
+          BUILD_NUMBER="$(( $(git rev-list --count HEAD) + $(cat build_number_offset) ))"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "build number: $BUILD_NUMBER"
+
+      - name: Import fake codesigning certificates
+        run: python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+
+      - name: Build release IPA
+        run: |
+          set -o pipefail
+          mkdir -p build-output/ipa
+          python3 -u build-system/Make/Make.py --overrideXcodeVersion \
+            build \
+            --configurationPath build-system/ghostgram-configuration.json \
+            --codesigningInformationPath build-system/fake-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath build-output/ipa 2>&1 | tee /tmp/gg-build.log
+
+      - name: Collect IPA
+        if: always()
+        run: |
+          df -h /
+          ls -la build-output/ipa || true
+          mkdir -p out
+          for f in build-output/ipa/Telegram.ipa bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa; do
+            [ -f "$f" ] && cp "$f" out/Ghostgram.ipa && break
+          done
+          ls -la out || true
+
+      - name: Upload IPA artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ghostgram-${{ env.BUILD_NUMBER }}-unsigned.ipa
+          path: out/Ghostgram.ipa
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/gg-build.log
+          if-no-files-found: ignore
+          retention-days: 7

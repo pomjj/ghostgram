@@ -16,6 +16,7 @@ The destination is a `--codesigningInformationPath` directory: {certs,profiles}.
 """
 
 import argparse
+import datetime
 import os
 import plistlib
 import shutil
@@ -36,6 +37,16 @@ def decode_profile(path):
     # Same command BuildConfiguration.py uses; the signature is not verified.
     data = run(['openssl', 'smime', '-inform', 'der', '-verify', '-noverify', '-in', path])
     return plistlib.loads(data)
+
+
+def refresh_dates(profile):
+    """The committed fake profiles expired (2026-10-30); rules_apple refuses a profile in the past.
+
+    They are re-signed with this repository's own certificate anyway, so the dates are ours to set.
+    """
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    profile['CreationDate'] = now
+    profile['ExpirationDate'] = now + datetime.timedelta(days=365 * 5)
 
 
 def sign_profile(plist_bytes, certificate_path, key_path, destination):
@@ -123,6 +134,7 @@ def main():
             continue
         # Drop the signature inside the payload; signing again below replaces it.
         profile.pop('DER-Encoded-Profile', None)
+        refresh_dates(profile)
         payload = plistlib.dumps(profile)
         payload = payload.replace(old_prefix.encode('utf-8'), new_prefix.encode('utf-8'))
         sign_profile(payload, certificate_path, key_path, os.path.join(profiles_dir, name))

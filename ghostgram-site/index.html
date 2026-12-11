@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ghostgram — установка на iPhone</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --card: #141a22;
+    --card-2: #1b232d;
+    --text: #eaf0f7;
+    --muted: #93a1b1;
+    --accent: #4ea8ff;
+    --accent-2: #2f7fe0;
+    --ok: #35c98b;
+    --warn: #f0b429;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(120% 80% at 50% 0%, #16202c 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 620px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+  .logo {
+    width: 56px; height: 56px; border-radius: 15px; flex: 0 0 auto;
+    background: linear-gradient(160deg, #2b8cf0, #1657a8);
+    display: grid; place-items: center; font-size: 28px;
+    box-shadow: 0 8px 24px rgba(43,140,240,.35);
+  }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.02em; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--card); border: 1px solid rgba(255,255,255,.06);
+    border-radius: 18px; padding: 20px; margin-bottom: 14px;
+  }
+  .card h2 { font-size: 17px; margin: 0 0 6px; }
+  .card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 16px; border: 0; border-radius: 14px;
+    font-size: 17px; font-weight: 600; color: #fff; text-decoration: none;
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    box-shadow: 0 6px 18px rgba(47,127,224,.3);
+    cursor: pointer;
+  }
+  .btn.secondary {
+    background: var(--card-2); box-shadow: none;
+    border: 1px solid rgba(255,255,255,.08); color: var(--text);
+  }
+  .btn:active { transform: scale(.99); }
+  .meta { margin-top: 12px; font-size: 13px; color: var(--muted); text-align: center; }
+  ol { margin: 0; padding-left: 20px; }
+  ol li { margin-bottom: 10px; font-size: 15px; }
+  ol li:last-child { margin-bottom: 0; }
+  code {
+    background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 6px;
+    font-size: 13px; word-break: break-all;
+  }
+  .note {
+    font-size: 13px; color: var(--muted); border-left: 3px solid var(--warn);
+    padding-left: 12px; margin-top: 14px;
+  }
+  .tag { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px;
+    background: rgba(78,168,255,.14); color: var(--accent); margin-bottom: 10px; }
+  footer { text-align: center; color: #5d6b7a; font-size: 12px; margin-top: 28px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">👻</div>
+    <div>
+      <h1>Ghostgram</h1>
+      <p>Неофициальный клиент Telegram для iOS</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <span class="tag">Telegram iOS 13.5 · iOS 15+</span>
+    <h2>1. Скачать .ipa</h2>
+    <p>Файл отдаётся с этого сайта. Ничего не устанавливается сам — сначала просто скачается в «Файлы».</p>
+    <a class="btn" id="download" href="/api/ipa">Скачать Ghostgram.ipa</a>
+    <div class="meta" id="meta">Получаю размер…</div>
+  </div>
+
+  <div class="card">
+    <h2>2. Открыть в подписчике</h2>
+    <p>iOS не ставит приложение без валидной подписи, поэтому файл нужно открыть в приложении, которое подписывает IPA прямо на телефоне.</p>
+    <ol>
+      <li><b>ESign</b> — самый простой вариант. Скачайте IPA кнопкой выше, затем в ESign: <b>Import</b> → выбрать файл из «Файлов» → <b>Sign</b>.</li>
+      <li><b>Feather</b> — то же самое: <b>+</b> → <b>Import file</b> → выбрать <code>Ghostgram.ipa</code> → <b>Sign</b> с вашим сертификатом.</li>
+      <li><b>AltStore / SideStore</b> — тоже работают, но им нужен компьютер или отдельная настройка.</li>
+    </ol>
+    <a class="btn secondary" href="/api/ipa?meta=1" id="copy" style="margin-top:14px">Скопировать прямую ссылку на IPA</a>
+    <div class="meta" id="copied"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. После установки</h2>
+    <ol>
+      <li>Настройки → Конфиденциальность и безопасность → <b>Режим разработчика</b> → включить → перезагрузить iPhone.</li>
+      <li>Настройки → Основные → <b>VPN и управление устройством</b> → довериться профилю разработчика.</li>
+    </ol>
+    <div class="note">
+      Push-уведомления и VoIP-звонки при бесплатном сертификате работать не будут — iOS выдаёт их только
+      профилям Apple Developer. Чаты, медиа и функции Ghostgram работают.
+    </div>
+  </div>
+
+  <footer>
+    Ghostgram не связан с Telegram. GPLv2, как и исходный код Telegram iOS.
+  </footer>
+</div>
+
+<script>
+  const fullUrl = location.origin + '/api/ipa';
+
+  fetch('/api/ipa?meta=1')
+    .then((r) => r.json())
+    .then((data) => {
+      if (data.size) {
+        const mb = (data.size / 1024 / 1024).toFixed(1);
+        document.getElementById('meta').textContent = mb + ' МБ · ' + data.asset;
+      } else {
+        document.getElementById('meta').textContent = '';
+      }
+    })
+    .catch(() => { document.getElementById('meta').textContent = ''; });
+
+  document.getElementById('copy').addEventListener('click', async (event) => {
+    event.preventDefault();
+    const label = document.getElementById('copied');
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      label.textContent = 'Ссылка скопирована: ' + fullUrl;
+    } catch (error) {
+      // Safari without clipboard permission: show the link to copy by hand.
+      label.textContent = 'Скопируйте вручную: ' + fullUrl;
+    }
+  });
+</script>
+</body>
+</html>

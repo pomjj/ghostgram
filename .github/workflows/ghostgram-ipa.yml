@@ -159,7 +159,10 @@ jobs:
             gh release create "$TAG" --title "Ghostgram signed IPA (${GITHUB_SHA:0:7})" \
               --notes "Signed Ghostgram IPA for OTA install, build ${{ env.BUILD_NUMBER }}."
           fi
-          gh release upload "$TAG" build-output/signed/Ghostgram-signed.ipa --clobber
+          # The site's /api/manifest expects the asset to be named Ghostgram.ipa and pins the tag
+          # in SIGNED_TAG; keep both names so the OTA manifest works either way.
+          cp build-output/signed/Ghostgram-signed.ipa build-output/signed/Ghostgram.ipa
+          gh release upload "$TAG" build-output/signed/Ghostgram-signed.ipa build-output/signed/Ghostgram.ipa --clobber
 
       - name: Collect IPA
         if: always()

@@ -33,7 +33,7 @@
     width: 56px; height: 56px; border-radius: 15px; flex: 0 0 auto;
     background: linear-gradient(160deg, #2b8cf0, #1657a8);
     display: grid; place-items: center; font-size: 28px;
-    box-shadow: 0 8px 24px rgba(43,140,240,.35);
+    box-shadow: 0 8px 24px rgba(43,140,240,.28);
   }
   h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.02em; }
   header p { margin: 0; color: var(--muted); font-size: 14px; }
@@ -55,8 +55,13 @@
     background: var(--card-2); box-shadow: none;
     border: 1px solid rgba(255,255,255,.08); color: var(--text);
   }
+  .btn.small { font-size: 15px; padding: 13px 12px; }
   .btn:active { transform: scale(.99); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .meta { margin-top: 12px; font-size: 13px; color: var(--muted); text-align: center; }
+  .state { margin-top: 12px; font-size: 14px; line-height: 1.45; }
+  .state.warn { color: var(--warn); }
+  .state.ok { color: var(--ok); }
   ol { margin: 0; padding-left: 20px; }
   ol li { margin-bottom: 10px; font-size: 15px; }
   ol li:last-child { margin-bottom: 0; }
@@ -72,6 +77,7 @@
     background: rgba(78,168,255,.14); color: var(--accent); margin-bottom: 10px; }
   footer { text-align: center; color: #5d6b7a; font-size: 12px; margin-top: 28px; }
   a { color: var(--accent); }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -87,35 +93,44 @@
 
   <div class="card">
     <span class="tag">Telegram iOS 13.5 · iOS 15+</span>
-    <h2>1. Скачать .ipa</h2>
-    <p>Файл отдаётся с этого сайта. Ничего не устанавливается сам — сначала просто скачается в «Файлы».</p>
-    <a class="btn" id="install" href="#">Установить на iPhone</a>
-    <a class="btn secondary" id="download" href="/api/ipa" style="margin-top:10px">Скачать .ipa вручную</a>
+    <h2>Установить</h2>
+    <p id="intro">Одно нажатие — и установка идёт на самом телефоне. Выберите приложение-подписчик,
+      которое уже стоит у вас (если нет — возьмите Feather ниже).</p>
+
+    <a class="btn hidden" id="install" href="#">Установить на iPhone</a>
+
+    <div class="grid" id="channels">
+      <a class="btn" data-channel="feather" href="#">Feather</a>
+      <a class="btn" data-channel="esign" href="#">ESign</a>
+      <a class="btn" data-channel="altstore" href="#">AltStore</a>
+      <a class="btn" data-channel="sidestore" href="#">SideStore</a>
+    </div>
+
+    <div class="state" id="install-state"></div>
     <div class="meta" id="meta">Получаю размер…</div>
-    <div class="meta" id="install-state"></div>
   </div>
 
   <div class="card">
-    <h2>2. Открыть в подписчике</h2>
-    <p>iOS не ставит приложение без валидной подписи, поэтому файл нужно открыть в приложении, которое подписывает IPA прямо на телефоне.</p>
-    <ol>
-      <li><b>ESign</b> — самый простой вариант. Скачайте IPA кнопкой выше, затем в ESign: <b>Import</b> → выбрать файл из «Файлов» → <b>Sign</b>.</li>
-      <li><b>Feather</b> — то же самое: <b>+</b> → <b>Import file</b> → выбрать <code>Ghostgram.ipa</code> → <b>Sign</b> с вашим сертификатом.</li>
-      <li><b>AltStore / SideStore</b> — тоже работают, но им нужен компьютер или отдельная настройка.</li>
-    </ol>
-    <a class="btn secondary" href="/api/ipa?meta=1" id="copy" style="margin-top:14px">Скопировать прямую ссылку на IPA</a>
-    <div class="meta" id="copied"></div>
+    <h2>Нет подписчика? Поставьте Feather</h2>
+    <p>Feather подписывает IPA прямо на телефоне бесплатным Apple ID и сам его устанавливает.
+      Он же потом продлевает подпись.</p>
+    <a class="btn secondary" id="get-feather" href="https://github.com/claration/Feather/releases/latest/download/Feather.ipa">Скачать Feather.ipa</a>
+    <a class="btn secondary" href="/api/ipa" style="margin-top:10px">Скачать Ghostgram.ipa вручную</a>
+    <div class="note">Без подписчика iOS не поставит приложение: файл скачается в «Файлы», но не запустится.
+      Feather/ESign — это те самые приложения, которые ставят его на телефон.</div>
   </div>
 
   <div class="card">
-    <h2>3. После установки</h2>
-    <ol>
+    <h2>Что будет дальше</h2>
+    <ol id="steps">
+      <li>Открывается подписчик и скачивает IPA с этого сайта (~88 МБ).</li>
+      <li>Подписчик подписывает его вашим Apple ID и устанавливает — иконка появляется на экране «Домой».</li>
+      <li>Если iOS ругается: Настройки → Основные → <b>VPN и управление устройством</b> → довериться профилю разработчика.</li>
       <li>Настройки → Конфиденциальность и безопасность → <b>Режим разработчика</b> → включить → перезагрузить iPhone.</li>
-      <li>Настройки → Основные → <b>VPN и управление устройством</b> → довериться профилю разработчика.</li>
     </ol>
     <div class="note">
-      Push-уведомления и VoIP-звонки при бесплатном сертификате работать не будут — iOS выдаёт их только
-      профилям Apple Developer. Чаты, медиа и функции Ghostgram работают.
+      Бесплатный Apple ID = <b>7 дней</b> работы, потом подпись продлевается одним нажатием в подписчике
+      (Feather/SideStore делают это сами). Платный Apple Developer = 1 год и push-уведомления со звонками.
     </div>
   </div>
 
@@ -125,50 +140,71 @@
 </div>
 
 <script>
-  const fullUrl = location.origin + '/api/ipa';
+  var IPA_URL = location.origin + '/api/ipa';
+
+  var installButton = document.getElementById('install');
+  var installState = document.getElementById('install-state');
+  var metaLabel = document.getElementById('meta');
+
+  // Deep links into on-device signers: they open the app with the IPA already queued,
+  // so the download + sign + install all happen on the phone.
+  var CHANNELS = {
+    feather: 'feather://install/' + IPA_URL,
+    esign: 'esign://install?url=' + encodeURIComponent(IPA_URL),
+    altstore: 'altstore://install?url=' + encodeURIComponent(IPA_URL),
+    sidestore: 'sidestore://install?url=' + encodeURIComponent(IPA_URL)
+  };
+  var NAMES = { feather: 'Feather', esign: 'ESign', altstore: 'AltStore', sidestore: 'SideStore' };
+
+  function setState(text, kind) {
+    installState.textContent = text || '';
+    installState.className = 'state' + (kind ? ' ' + kind : '');
+  }
 
   fetch('/api/ipa?meta=1')
-    .then((r) => r.json())
-    .then((data) => {
-      if (data.size) {
-        const mb = (data.size / 1024 / 1024).toFixed(1);
-        document.getElementById('meta').textContent = mb + ' МБ · ' + data.asset;
-      } else {
-        document.getElementById('meta').textContent = '';
-      }
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      metaLabel.textContent = data && data.size
+        ? (data.size / 1024 / 1024).toFixed(1) + ' МБ · ' + data.asset
+        : '';
     })
-    .catch(() => { document.getElementById('meta').textContent = ''; });
+    .catch(function () { metaLabel.textContent = ''; });
 
-  // OTA install: itms-services needs a *signed* IPA; the endpoint answers 409 until a signed
-  // build is published. Check first so the button explains instead of failing in an empty dialog.
-  const installButton = document.getElementById('install');
-  const installState = document.getElementById('install-state');
-  installButton.addEventListener('click', async (event) => {
-    event.preventDefault();
-    try {
-      const response = await fetch('/api/manifest', { method: 'HEAD' });
-      if (!response.ok) {
-        installState.textContent = 'Прямая установка недоступна: сборка не подписана валидным сертификатом. '
-          + 'Скачайте .ipa и подпишите его в ESign/Feather (шаг 2).';
-        return;
+  function openChannel(name) {
+    setState('Открываю ' + NAMES[name] + '…', '');
+    var left = false;
+    function onHide() { left = true; }
+    document.addEventListener('visibilitychange', onHide);
+    window.setTimeout(function () {
+      document.removeEventListener('visibilitychange', onHide);
+      if (!left) {
+        setState(NAMES[name] + ' не открылся. Похоже, он не установлен — возьмите Feather ниже по странице.', 'warn');
       }
-      location.href = 'itms-services://?action=download-manifest&url=' + encodeURIComponent(location.origin + '/api/manifest');
-    } catch (error) {
-      installState.textContent = 'Не удалось проверить подпись: ' + error;
-    }
+    }, 1600);
+    location.href = CHANNELS[name];
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-channel]'), function (link) {
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      openChannel(link.getAttribute('data-channel'));
+    });
   });
 
-  document.getElementById('copy').addEventListener('click', async (event) => {
-    event.preventDefault();
-    const label = document.getElementById('copied');
-    try {
-      await navigator.clipboard.writeText(fullUrl);
-      label.textContent = 'Ссылка скопирована: ' + fullUrl;
-    } catch (error) {
-      // Safari without clipboard permission: show the link to copy by hand.
-      label.textContent = 'Скопируйте вручную: ' + fullUrl;
-    }
-  });
+  // If CI has published a *signed* build, show a real OTA button that installs with no signer at all.
+  fetch('/api/manifest?probe=1', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (info) {
+      if (!info || !info.signed) return;
+      installButton.classList.remove('hidden');
+      document.getElementById('channels').classList.add('hidden');
+      installButton.addEventListener('click', function (event) {
+        event.preventDefault();
+        location.href = 'itms-services://?action=download-manifest&url='
+          + encodeURIComponent(location.origin + '/api/manifest');
+      });
+    })
+    .catch(function () {});
 </script>
 </body>
 </html>

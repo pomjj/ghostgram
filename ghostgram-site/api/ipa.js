@@ -6,8 +6,10 @@
 
 const OWNER = process.env.IPA_REPO_OWNER || 'pomjj';
 const REPO = process.env.IPA_REPO_NAME || 'ghostgram';
-const TAG = process.env.IPA_TAG;
-const ASSET = process.env.IPA_ASSET || 'Ghostgram.ipa';
+// A signed release wins over the unsigned CI build: /api/manifest points here once SIGNED_TAG is set.
+const SIGNED = Boolean(process.env.SIGNED_TAG);
+const TAG = process.env.SIGNED_TAG || process.env.IPA_TAG;
+const ASSET = (SIGNED ? process.env.SIGNED_ASSET : process.env.IPA_ASSET) || 'Ghostgram.ipa';
 
 module.exports = async (req, res) => {
   if (!TAG) {

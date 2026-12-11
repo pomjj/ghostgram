@@ -55,7 +55,6 @@ load(
     "telegram_use_xcode_managed_codesigning",
     "telegram_bundle_id",
     "telegram_aps_environment",
-    "telegram_team_id",
     "telegram_enable_icloud",
     "telegram_enable_siri",
     "telegram_has_widget_runtime_extension",
@@ -543,12 +542,9 @@ icloud_fragment = "" if not telegram_enable_icloud else """
 <array>
     <string>iCloud.{telegram_bundle_id}</string>
 </array>
-<key>com.apple.developer.ubiquity-kvstore-identifier</key>
-<string>{telegram_team_id}.{telegram_bundle_id}</string>
 <key>com.apple.developer.icloud-container-environment</key>
 <string>{telegram_icloud_environment}</string>
 """.format(
-    telegram_team_id=telegram_team_id,
     telegram_bundle_id=telegram_bundle_id,
     telegram_icloud_environment="Production" if telegram_aps_environment == "production" else "Development"
 )
@@ -574,15 +570,14 @@ aps_fragment = "" if telegram_aps_environment == "" else """
 <string>{telegram_aps_environment}</string>
 """.format(telegram_aps_environment=telegram_aps_environment)
 
+# No team id in the entitlements: Xcode fills application-identifier in from the profile when the
+# app is signed with Xcode-managed codesigning.
 app_groups_fragment = """
     <key>com.apple.security.application-groups</key>
     <array>
         <string>group.{telegram_bundle_id}</string>
     </array>
-    <key>application-identifier</key>
-    <string>{telegram_team_id}.{telegram_bundle_id}</string>
 """.format(
-    telegram_team_id=telegram_team_id,
     telegram_bundle_id=telegram_bundle_id
 )
 
@@ -2068,7 +2063,6 @@ plist_fragment(
 local_provisioning_profile(
     name = "Telegram_local_profile",
     profile_name = "iOS Team Provisioning Profile: {}".format(telegram_bundle_id),
-    team_id = telegram_team_id,
 )
 
 xcode_provisioning_profile(

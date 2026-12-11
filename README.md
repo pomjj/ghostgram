@@ -96,8 +96,8 @@ run.
    ```
 
 2. Create the configuration file and fill it in: `api_id` and `api_hash` from
-   [my.telegram.org](https://my.telegram.org), your Apple `team_id`, and `bundle_id` if you sign the app
-   with your own account.
+   [my.telegram.org](https://my.telegram.org), and `bundle_id` if you sign the app with your own
+   account. The Apple team id is not in the file: it is read from your provisioning profiles.
 
    ```sh
    cp build-system/ghostgram-configuration.example.json build-system/ghostgram-configuration.json
@@ -109,8 +109,8 @@ run.
    build-system/GGBuild.sh
    ```
 
-   The simulator does not check signatures, but `Make.py` still reads a provisioning profile that matches
-   `team_id` and `bundle_id`. Put your profiles into `build-system/ghostgram-codesigning/profiles` or point
+   The simulator does not check signatures, but `Make.py` still reads a provisioning profile for
+   `bundle_id`. Put your profiles into `build-system/ghostgram-codesigning/profiles` or point
    `GG_CODESIGN` at another codesigning folder. Without them the script uses
    `build-system/fake-codesigning`, whose profiles are issued for `ph.telegra.Telegraph` only.
 

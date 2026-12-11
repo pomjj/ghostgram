@@ -6,8 +6,11 @@ up a profile whose `application-identifier` is `<team_id>.<bundle_id>` from the 
 configuration. This rewrites that identifier (and every other mention of the old bundle id,
 i.e. the extensions) and signs the profile again with build-system/fake-codesigning/certs.
 
-  build-system/GGRetargetProfiles.py --teamId C67CF9S4VU --bundleId org.ghostgram.app \
+  build-system/GGRetargetProfiles.py --bundleId org.ghostgram.app \
       --destination build-output/codesigning
+
+The profile's own team identifier stays as it is in the fake profiles; only the bundle id changes.
+Make.py and the pipeline read the team from the profile (its `TeamIdentifier`), not from a config.
 
 The destination is a `--codesigningInformationPath` directory: {certs,profiles}.
 """
@@ -76,7 +79,6 @@ def export_signing_material(p12_path, destination_dir):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--teamId', required=True)
     parser.add_argument('--bundleId', required=True)
     parser.add_argument('--source', default='build-system/fake-codesigning')
     parser.add_argument('--destination', required=True)
@@ -86,15 +88,25 @@ def main():
     if not os.path.isdir(source_profiles):
         raise SystemExit('{} does not exist'.format(source_profiles))
 
+    # Read everything before writing: --destination may be --source (the profiles are retargeted in
+    # place, and running this twice must be harmless).
+    sources = {}
+    for name in sorted(os.listdir(source_profiles)):
+        if name.endswith('.mobileprovision'):
+            sources[name] = decode_profile(os.path.join(source_profiles, name))
+
     profiles_dir = os.path.join(arguments.destination, 'profiles')
     certs_dir = os.path.join(arguments.destination, 'certs')
-    shutil.rmtree(profiles_dir, ignore_errors=True)
     os.makedirs(profiles_dir, exist_ok=True)
     os.makedirs(certs_dir, exist_ok=True)
 
-    for name in os.listdir(os.path.join(arguments.source, 'certs')):
+    source_certs = os.path.join(arguments.source, 'certs')
+    for name in os.listdir(source_certs):
         if name.endswith('.p12') or name.endswith('.cer'):
-            shutil.copyfile(os.path.join(arguments.source, 'certs', name), os.path.join(certs_dir, name))
+            source_file = os.path.abspath(os.path.join(source_certs, name))
+            destination_file = os.path.abspath(os.path.join(certs_dir, name))
+            if source_file != destination_file:
+                shutil.copyfile(source_file, destination_file)
 
     certificate_path, key_path = export_signing_material(
         os.path.join(arguments.source, 'certs', 'SelfSigned.p12'), certs_dir)
@@ -102,12 +114,11 @@ def main():
     old_prefix = 'ph.telegra.Telegraph'
     new_prefix = arguments.bundleId
     written = []
-    for name in sorted(os.listdir(source_profiles)):
-        if not name.endswith('.mobileprovision'):
-            continue
-        profile = decode_profile(os.path.join(source_profiles, name))
+    for name, profile in sources.items():
         identifier = profile['Entitlements'].get('application-identifier', '')
-        if not identifier.startswith(arguments.teamId + '.' + old_prefix):
+        # `<team id>.ph.telegra.Telegraph`, `<team id>.ph.telegra.Telegraph.<extension>`, or the same
+        # without the team id prefix if this already ran.
+        if ('.' + old_prefix) not in identifier:
             print('skipping {}: application-identifier is {}'.format(name, identifier))
             continue
         # Drop the signature inside the payload; signing again below replaces it.
@@ -121,9 +132,10 @@ def main():
             identifier,
             profile['Entitlements']['application-identifier'].replace(old_prefix, new_prefix)))
 
-    if not written:
-        raise SystemExit('no provisioning profiles were retargeted')
-    print('wrote {} profiles to {}'.format(len(written), profiles_dir))
+    if written:
+        print('wrote {} profiles to {}'.format(len(written), profiles_dir))
+    else:
+        print('every profile in {} already carries {}; nothing to do'.format(source_profiles, new_prefix))
 
 
 if __name__ == '__main__':

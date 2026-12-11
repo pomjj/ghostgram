@@ -41,7 +41,6 @@ jobs:
             "bundle_id": "org.ghostgram.app",
             "api_id": "34555170",
             "api_hash": "465da689e9936c5784d1ead20a6e1a12",
-            "team_id": "C67CF9S4VU",
             "app_center_id": "0",
             "is_internal_build": "false",
             "is_appstore_build": "false",
@@ -65,13 +64,15 @@ jobs:
         run: |
           set -x
           # The fake profiles are issued for ph.telegra.Telegraph; Make.py only accepts profiles
-          # whose application-identifier matches the configured team_id/bundle_id.
+          # whose application-identifier ends with the configured bundle_id. They are rewritten in
+          # place: Make.py takes the team id from the profile, and the build does not need it anywhere
+          # else, so build-system/ghostgram-codesigning stays unused here.
           python3 build-system/GGRetargetProfiles.py \
-            --teamId C67CF9S4VU --bundleId org.ghostgram.app \
+            --bundleId org.ghostgram.app \
             --source build-system/fake-codesigning \
-            --destination build-output/codesigning
+            --destination build-system/fake-codesigning
           # Best effort: puts the self-signed certificate into a temporary keychain for codesign.
-          python3 build-system/Make/ImportCertificates.py --path build-output/codesigning/certs || true
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs || true
 
       - name: Build release IPA
         run: |
@@ -80,7 +81,7 @@ jobs:
           python3 -u build-system/Make/Make.py --overrideXcodeVersion \
             build \
             --configurationPath build-system/ghostgram-configuration.json \
-            --codesigningInformationPath build-output/codesigning \
+            --codesigningInformationPath build-system/fake-codesigning \
             --configuration=release_arm64 \
             --buildNumber="$BUILD_NUMBER" \
             --outputBuildArtifactsPath build-output/ipa 2>&1 | tee /tmp/gg-build.log
@@ -124,7 +125,7 @@ jobs:
             echo "Unsigned (fake-signed) Ghostgram IPA, Telegram iOS ${{ env.APP_VERSION }}."
             echo
             echo "Branch: \`${{ github.ref_name }}\`, commit \`${{ github.sha }}\`, build ${{ env.BUILD_NUMBER }}."
-            echo "Bundle id: org.ghostgram.app, signing: build-system/fake-codesigning (not installable as is)."
+            echo "Bundle id: org.ghostgram.app. Unsigned: the app is fake-signed with the repository's self-signed certificate, install it through a re-signing tool (Sideloadly, AltStore, ESign, TrollStore)."
             echo
             echo '```'
             grep -E '^ERROR:|error: ' /tmp/gg-build.log | head -20 || true

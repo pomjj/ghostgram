@@ -93,8 +93,8 @@ Ghostgram не связан с Telegram.
    ```
 
 2. Создать файл конфигурации и заполнить его: `api_id` и `api_hash` с
-   [my.telegram.org](https://my.telegram.org), свой Apple `team_id` и `bundle_id`, если подписываешь
-   своим аккаунтом.
+   [my.telegram.org](https://my.telegram.org) и `bundle_id`, если подписываешь своим аккаунтом.
+   Apple team id в файле не нужен: он берётся из твоих профилей подписи.
 
    ```sh
    cp build-system/ghostgram-configuration.example.json build-system/ghostgram-configuration.json
@@ -106,10 +106,9 @@ Ghostgram не связан с Telegram.
    build-system/GGBuild.sh
    ```
 
-   Симулятор подпись не проверяет, но `Make.py` всё равно читает профиль, совпадающий с `team_id` и
-   `bundle_id`. Положи свои профили в `build-system/ghostgram-codesigning/profiles` или укажи другую папку
-   подписи в `GG_CODESIGN`. Без них скрипт берёт `build-system/fake-codesigning`, а там профили только для
-   `ph.telegra.Telegraph`.
+   Симулятор подпись не проверяет, но `Make.py` всё равно читает профиль для `bundle_id`. Положи свои
+   профили в `build-system/ghostgram-codesigning/profiles` или укажи другую папку подписи в `GG_CODESIGN`.
+   Без них скрипт берёт `build-system/fake-codesigning`, а там профили только для `ph.telegra.Telegraph`.
 
 4. Сборка для устройства (IPA):
 

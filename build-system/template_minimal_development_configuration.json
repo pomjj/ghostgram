@@ -2,7 +2,6 @@
 	"bundle_id": "org.{! a random string !}.Telegram",
 	"api_id": "{! get one at https://my.telegram.org/apps !}",
 	"api_hash": "{! get one at https://my.telegram.org/apps !}",
-	"team_id": "{! check README.md !}",
 	"is_internal_build": "true",
 	"is_appstore_build": "false",
 	"appstore_id": "0",

@@ -12,7 +12,7 @@ import glob
 from BuildEnvironment import resolve_executable, call_executable, run_executable_with_output, BuildEnvironmentVersions, BuildEnvironment
 from ProjectGeneration import generate
 from BazelLocation import locate_bazel
-from BuildConfiguration import CodesigningSource, GitCodesigningSource, DirectoryCodesigningSource, XcodeManagedCodesigningSource, BuildConfiguration, build_configuration_from_json
+from BuildConfiguration import CodesigningSource, GitCodesigningSource, DirectoryCodesigningSource, XcodeManagedCodesigningSource, BuildConfiguration, build_configuration_from_json, resolve_team_id_from_directory
 import RemoteBuild
 import TartBuild
 import GenerateProfiles
@@ -437,7 +437,6 @@ def resolve_codesigning(arguments, base_path, build_configuration, provisioning_
         profile_source = GitCodesigningSource(
             repo_url=arguments.gitCodesigningRepository,
             private_key=private_key,
-            team_id=build_configuration.team_id,
             bundle_id=build_configuration.bundle_id,
             codesigning_type=arguments.gitCodesigningType,
             password=password,
@@ -446,7 +445,6 @@ def resolve_codesigning(arguments, base_path, build_configuration, provisioning_
     elif arguments.codesigningInformationPath is not None:
         profile_source = DirectoryCodesigningSource(
             directory_path=arguments.codesigningInformationPath,
-            team_id=build_configuration.team_id,
             bundle_id=build_configuration.bundle_id
         )
     elif arguments.xcodeManagedCodesigning is not None and arguments.xcodeManagedCodesigning == True:
@@ -501,6 +499,9 @@ def resolve_configuration(base_path, bazel_command_line: BazelCommandLine, argum
     if codesigning_data.aps_environment is None:
         print('Could not find a valid aps-environment entitlement in the provided provisioning profiles')
         sys.exit(1)
+    # The team id comes from the profiles, not from the configuration file.
+    build_configuration.team_id = resolve_team_id_from_directory(
+        source_path=provisioning_path, bundle_id=build_configuration.bundle_id)
 
     if bazel_command_line is not None:
         build_configuration.write_to_variables_file(bazel_path=bazel_command_line.bazel, use_xcode_managed_codesigning=codesigning_data.use_xcode_managed_codesigning, aps_environment=codesigning_data.aps_environment, path=configuration_repository_path + '/variables.bzl', has_widget_runtime_profile=os.path.exists(provisioning_path + '/WidgetRuntime.mobileprovision'))

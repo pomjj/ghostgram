@@ -13,7 +13,6 @@ class BuildConfiguration:
         bundle_id,
         api_id,
         api_hash,
-        team_id,
         is_internal_build,
         is_appstore_build,
         appstore_id,
@@ -25,7 +24,8 @@ class BuildConfiguration:
         self.bundle_id = bundle_id
         self.api_id = api_id
         self.api_hash = api_hash
-        self.team_id = team_id
+        # Filled in from the signing profiles by Make.py; rules_apple needs it next to the profiles.
+        self.team_id = ''
         self.is_internal_build = is_internal_build
         self.is_appstore_build = is_appstore_build
         self.appstore_id = appstore_id
@@ -70,7 +70,6 @@ def build_configuration_from_json(path):
             'bundle_id',
             'api_id',
             'api_hash',
-            'team_id',
             'is_internal_build',
             'is_appstore_build',
             'appstore_id',
@@ -86,7 +85,6 @@ def build_configuration_from_json(path):
             bundle_id=configuration_dict['bundle_id'],
             api_id=configuration_dict['api_id'],
             api_hash=configuration_dict['api_hash'],
-            team_id=configuration_dict['team_id'],
             is_internal_build=configuration_dict['is_internal_build'],
             is_appstore_build=configuration_dict['is_appstore_build'],
             appstore_id=configuration_dict['appstore_id'],
@@ -148,7 +146,37 @@ def load_codesigning_data_from_git(working_dir, repo_url, temp_key_path, branch,
     decrypt_codesigning_directory_recursively(encrypted_working_dir + '/certs', decrypted_working_dir + '/certs', password)
 
 
-def copy_profiles_from_directory(source_path, destination_path, team_id, bundle_id):
+# The team id is not part of the configuration any more: a profile is picked by its bundle id,
+# and the entitlements name no team (Xcode fills `application-identifier` in when signing).
+#
+# rules_apple takes the signing team from the profile's `application-identifier`, which only
+# works when it is exactly `<team_id>.<bundle_id>.<extension>`. A multi-component bundle id leaves
+# the app's own profile (no extension suffix) at five components, so Make.py hands the team id to
+# Bazel separately (`telegram_team_id`) and passes the profiles through as they are.
+def profile_suffix_after_bundle_id(application_identifier, bundle_id):
+    """'.Share', '.watchkitapp', '' (the app itself) — or None when the profile is another app.
+
+    The entitlements carry `<team id>.<bundle_id>[.<extension>]` in a signed profile and
+    `<bundle_id>[.<extension>]` in an ad-hoc one.
+    """
+    if application_identifier == bundle_id:
+        return ''
+    if application_identifier.endswith('.' + bundle_id):
+        return ''
+    index = application_identifier.find(bundle_id)
+    if index < 0:
+        return None
+    before = application_identifier[:index]
+    # The bundle id must start a component: only `<team id>.` may stay in front of it.
+    if not before.endswith('.'):
+        return None
+    after = application_identifier[index + len(bundle_id):]
+    if after != '' and not after.startswith('.'):
+        return None
+    return after
+
+
+def copy_profiles_from_directory(source_path, destination_path, bundle_id):
     profile_name_mapping = {
         '.SiriIntents': 'Intents',
         '.NotificationContent': 'NotificationContent',
@@ -181,15 +209,35 @@ def copy_profiles_from_directory(source_path, destination_path, team_id, bundle_
             profile_dict = plistlib.loads(profile_data)
             profile_name = profile_dict['Entitlements']['application-identifier']
 
-            if profile_name.startswith(team_id + '.' + bundle_id):
-                profile_base_name = profile_name[len(team_id + '.' + bundle_id):]
+            profile_base_name = profile_suffix_after_bundle_id(profile_name, bundle_id)
+            if profile_base_name is not None:
                 if profile_base_name in profile_name_mapping:
                     shutil.copyfile(file_path, destination_path + '/' + profile_name_mapping[profile_base_name] + '.mobileprovision')
                 else:
                     print('Warning: skipping provisioning profile at {} with bundle_id {} (base_name {})'.format(file_path, profile_name, profile_base_name))
 
 
-def resolve_aps_environment_from_directory(source_path, team_id, bundle_id):
+def resolve_team_id_from_directory(source_path, bundle_id):
+    """The team id of the app's own profile, read from the profile's `TeamIdentifier`."""
+    for file_name in os.listdir(source_path):
+        file_path = source_path + '/' + file_name
+        if not os.path.isfile(file_path) or not file_path.endswith('.mobileprovision'):
+            continue
+        profile_data = run_executable_with_output('openssl', arguments=[
+            'smime', '-inform', 'der', '-verify', '-noverify', '-in', file_path
+        ], decode=False, stderr_to_stdout=False, check_result=True)
+        profile_dict = plistlib.loads(profile_data)
+        if 'aps-environment' not in profile_dict['Entitlements']:
+            continue
+        team_id = profile_dict.get('TeamIdentifier') or []
+        if team_id:
+            return team_id[0]
+        identifier = profile_dict['Entitlements'].get('application-identifier', '')
+        return identifier.split('.')[0]
+    return ''
+
+
+def resolve_aps_environment_from_directory(source_path, bundle_id):
     for file_name in os.listdir(source_path):
         file_path = source_path + '/' + file_name
         if os.path.isfile(file_path):
@@ -209,13 +257,11 @@ def resolve_aps_environment_from_directory(source_path, team_id, bundle_id):
             profile_dict = plistlib.loads(profile_data)
             profile_name = profile_dict['Entitlements']['application-identifier']
 
-            if profile_name.startswith(team_id + '.' + bundle_id):
-                profile_base_name = profile_name[len(team_id + '.' + bundle_id):]
-                if profile_base_name == '':
-                    if 'aps-environment' not in profile_dict['Entitlements']:
-                        print('Provisioning profile at {} does not include an aps-environment entitlement'.format(file_path))
-                        sys.exit(1)
-                    return profile_dict['Entitlements']['aps-environment']
+            if profile_suffix_after_bundle_id(profile_name, bundle_id) == '':
+                if 'aps-environment' not in profile_dict['Entitlements']:
+                    print('Provisioning profile at {} does not include an aps-environment entitlement'.format(file_path))
+                    sys.exit(1)
+                return profile_dict['Entitlements']['aps-environment']
     return None
 
 
@@ -248,10 +294,9 @@ class CodesigningSource:
 
 
 class GitCodesigningSource(CodesigningSource):
-    def __init__(self, repo_url, private_key, team_id, bundle_id, codesigning_type, password, always_fetch):
+    def __init__(self, repo_url, private_key, bundle_id, codesigning_type, password, always_fetch):
         self.repo_url = repo_url
         self.private_key = private_key
-        self.team_id = team_id
         self.bundle_id = bundle_id
         self.codesigning_type = codesigning_type
         self.password = password
@@ -275,11 +320,11 @@ class GitCodesigningSource(CodesigningSource):
 
     def copy_profiles_to_destination(self, destination_path):
         source_path = self.working_dir + '/decrypted/profiles/{}'.format(self.codesigning_type)
-        copy_profiles_from_directory(source_path=source_path, destination_path=destination_path, team_id=self.team_id, bundle_id=self.bundle_id)
+        copy_profiles_from_directory(source_path=source_path, destination_path=destination_path, bundle_id=self.bundle_id)
 
     def resolve_aps_environment(self):
         source_path = self.working_dir + '/decrypted/profiles/{}'.format(self.codesigning_type)
-        return resolve_aps_environment_from_directory(source_path=source_path, team_id=self.team_id, bundle_id=self.bundle_id)
+        return resolve_aps_environment_from_directory(source_path=source_path, bundle_id=self.bundle_id)
 
     def use_xcode_managed_codesigning(self):
         return False
@@ -298,19 +343,18 @@ class GitCodesigningSource(CodesigningSource):
 
 
 class DirectoryCodesigningSource(CodesigningSource):
-    def __init__(self, directory_path, team_id, bundle_id):
+    def __init__(self, directory_path, bundle_id):
         self.directory_path = directory_path
-        self.team_id = team_id
         self.bundle_id = bundle_id
 
     def load_data(self, working_dir):
         pass
 
     def copy_profiles_to_destination(self, destination_path):
-        copy_profiles_from_directory(source_path=self.directory_path + '/profiles', destination_path=destination_path, team_id=self.team_id, bundle_id=self.bundle_id)
+        copy_profiles_from_directory(source_path=self.directory_path + '/profiles', destination_path=destination_path, bundle_id=self.bundle_id)
 
     def resolve_aps_environment(self):
-        return resolve_aps_environment_from_directory(source_path=self.directory_path + '/profiles', team_id=self.team_id, bundle_id=self.bundle_id)
+        return resolve_aps_environment_from_directory(source_path=self.directory_path + '/profiles', bundle_id=self.bundle_id)
 
     def use_xcode_managed_codesigning(self):
         return False

@@ -14,7 +14,6 @@ load(
     "@build_configuration//:variables.bzl",
     "telegram_bundle_id",
     "telegram_aps_environment",
-    "telegram_team_id",
     "telegram_enable_icloud",
     "telegram_enable_siri",
     "telegram_enable_watch",

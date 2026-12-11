@@ -59,7 +59,6 @@ prepare_build_variables () {
 	echo "telegram_version = \"$APP_VERSION\"" >> "$VARIABLES_PATH"
 	echo "telegram_bundle_id = \"$BUNDLE_ID\"" >> "$VARIABLES_PATH"	
 	echo "telegram_api_id = \"$API_ID\"" >> "$VARIABLES_PATH"
-	echo "telegram_team_id = \"$DEVELOPMENT_TEAM\"" >> "$VARIABLES_PATH"
 	echo "telegram_api_hash = \"$API_HASH\"" >> "$VARIABLES_PATH"
 	echo "telegram_is_internal_build = \"$IS_INTERNAL_BUILD\"" >> "$VARIABLES_PATH"
 	echo "telegram_is_appstore_build = \"$IS_APPSTORE_BUILD\"" >> "$VARIABLES_PATH"

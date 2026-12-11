@@ -1,0 +1,9 @@
+{
+  "name": "ghostgram-install",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Install page for the unsigned Ghostgram IPA built by CI",
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}
